@@ -1,0 +1,41 @@
+name: Usine IA Autonome Jour et Nuit
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 */2 * * *' # Se lance automatiquement toutes les 2 heures, jour et nuit
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  construction_autonome:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Vérifier s'il reste des étapes à coder
+        id: verification
+        run: |
+          if grep -q "LIVRAISON_VALIDEE" PROMPT_MAITRE.md; then
+            echo "termine=true" >> $GITHUB_OUTPUT
+          else
+            echo "termine=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Faire travailler l'agent IA sur l'étape suivante
+        if: steps.verification.outputs.termine == 'false'
+        uses: xinbenlv/openhands-action@v1.0.1-rc3
+        with:
+          llm_api_key: ${{ secrets.LLM_API_KEY }}
+          llm_model: "openrouter/recursive/flint-v1.1:free"
+          prompt: |
+            Lis intégralement le fichier PROMPT_MAITRE.md à la racine du dépôt.
+            1. Repère la PREMIÈRE étape non terminée dans la section 9 (PLAN DE CONSTRUCTION SÉQUENTIEL).
+            2. Développe 100 % des fichiers demandés pour cette étape en respectant toutes les règles strictes (TypeScript strict, rendu studio, conformité légale LegalComplianceGuard, anti-piratage SecurityGuard).
+            3. Exécute npx tsc --noEmit et npm run build pour prouver qu'il y a 0 erreur.
+            4. Marque l'étape comme terminée ([x]) dans PROMPT_MAITRE.md.
+            5. Si l'Étape 9 est terminée, écris LIVRAISON_VALIDEE tout en bas de PROMPT_MAITRE.md.
+            6. Enregistre (commit) et pousse (push) tout sur la branche principale.
